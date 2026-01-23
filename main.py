@@ -1,13 +1,14 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
+from services.weather_service import fetch_weather
 
 app = FastAPI()
 
 
 @app.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"status": "ok"}
 
-
-@app.get("/hello/{name}")
-async def say_hello(name: str):
-    return {"message": f"Hello {name}"}
+@app.get("/weather")
+async def get_weather(city: str = Query(..., min_length=1, max_length=50)):
+    weather_data = await fetch_weather(city)
+    return weather_data
