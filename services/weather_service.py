@@ -1,7 +1,7 @@
 import httpx
 from fastapi import HTTPException
 
-API_KEY = "686698ded777654a4561095b8521e452"
+API_KEY = ""
 BASE_URL = "https://api.openweathermap.org/data/2.5/weather"
 
 async def fetch_weather(city: str) -> dict:
