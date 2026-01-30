@@ -1,34 +1,39 @@
 import pytest
-from httpx import AsyncClient, ASGITransport
-from unittest.mock import AsyncMock, patch
-from fastapi import HTTPException, status
-from .main import app
+import respx
+from httpx import Response
+from main import fetch_weather
+from fastapi import HTTPException
+
+
 
 @pytest.mark.asyncio
-async def test_get_weather_success():
-    mock_response = {
-        "city": "Moscow",
-        "temperature": 5,
-        "feels_like": 3,
-        "description": "clear sky",
-        "humidity": 80,
-        "wind_speed": 2
+async def test_fetch_weather_success(respx_mock):
+    mock_data = {
+        "name": "Moscow",
+        "main": {"temp": 10, "feels_like": 8, "humidity": 70},
+        "weather": [{"description": "clear sky"}],
+        "wind": {"speed": 5}
     }
 
-    async_mock = AsyncMock(return_value=mock_response)
-    with patch("main.fetch_weather", new=async_mock):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.get("/weather?city=Moscow")
+    respx_mock.get("https://api.openweathermap.org/data/2.5/weather").mock(
+        return_value=Response(200, json=mock_data)
+    )
 
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json() == mock_response
+    result = await fetch_weather("Moscow")
+
+    assert result["city"] == "Moscow"
+    assert result["temperature"] == 10
+    assert result["description"] == "clear sky"
+
 
 @pytest.mark.asyncio
-async def test_get_weather_city_not_found():
-    async_mock = AsyncMock(side_effect=HTTPException(status_code=404, detail="City not found"))
-    with patch("main.fetch_weather", new=async_mock):
-        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            response = await client.get("/weather?city=UnknownCity")
+async def test_fetch_weather_city_not_found(respx_mock):
+    respx_mock.get("https://api.openweathermap.org/data/2.5/weather").mock(
+        return_value=Response(404)
+    )
 
-    assert response.status_code == 404
-    assert response.json() == {"detail": "City not found"}
+    with pytest.raises(HTTPException) as exc:
+        await fetch_weather("UnknownCity")
+
+    assert exc.value.status_code == 404
+    assert exc.value.detail == "City not found"
